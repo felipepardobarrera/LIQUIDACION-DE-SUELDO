@@ -68,3 +68,9 @@ La aplicacion permite crear periodos mensuales, trabajar sobre uno activo y cerr
 ## Actualizacion de indicadores
 
 En la pantalla de parametros existe el boton `Actualizar indicadores`. La aplicacion intenta leer una fuente publica de indicadores Previred/SII y completar UF, UTM, IMM, topes, SIS y tasas AFP cuando esos datos son detectables. Si algun dato no aparece, queda igual para ingreso o revision manual.
+
+## Link publico
+
+Cuando GitHub Pages termina el despliegue, la aplicacion queda disponible en:
+
+https://felipepardobarrera.github.io/LIQUIDACION-DE-SUELDO/

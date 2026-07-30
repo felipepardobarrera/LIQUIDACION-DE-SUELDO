@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import type { ComponentProps } from "react";
 import { Calculator, Download, FileSpreadsheet, Printer, RefreshCw, Save } from "lucide-react";
 import { emptyMonthlyParameters } from "@/data/empty-monthly-parameters";
+import { indicatorSources, parseIndicatorHtml } from "@/lib/indicators/previred";
 import { calcularLiquidacionFinal } from "@/lib/payroll/calculations";
 import { formatCurrency, uid } from "@/lib/format";
 import { useLocalStorageState } from "@/lib/storage";
@@ -340,8 +341,13 @@ function ParametersForm({
   const updateFromIndicators = async () => {
     setLoading(true);
     try {
-      const response = await fetch("/api/indicadores", { cache: "no-store" });
-      const data = await response.json() as IndicatorImportResult;
+      const source = indicatorSources[0];
+      const response = await fetch(source.url, { cache: "no-store" });
+      if (!response.ok) {
+        throw new Error(`La fuente respondio con estado ${response.status}.`);
+      }
+      const html = await response.text();
+      const data = parseIndicatorHtml(html, source.url) as IndicatorImportResult;
       setImportNotes(data.notes);
       const importedParameters = withoutUndefined(data.parameters as Record<string, unknown>) as Partial<MonthlyParameters>;
       setParameters({
@@ -350,6 +356,12 @@ function ParametersForm({
         period: parameters.period,
         effectiveFrom: parameters.effectiveFrom || new Date().toISOString().slice(0, 10)
       });
+    } catch (error) {
+      setImportNotes([
+        "No se pudo actualizar automaticamente desde el sitio publico.",
+        "Puedes abrir la fuente y copiar los valores en forma manual.",
+        error instanceof Error ? error.message : "Error desconocido."
+      ]);
     } finally {
       setLoading(false);
     }

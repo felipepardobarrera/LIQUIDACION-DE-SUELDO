@@ -1,18 +1,17 @@
-# Generador de contratos de trabajo
+# Liquidacion de sueldo Chile
 
-Aplicacion web local para generar contratos de trabajo en Chile.
+Aplicacion web para calcular remuneraciones y generar liquidaciones de sueldo en Chile.
 
-## Uso
+## Link publico
 
-Abra `index.html` en el navegador. Complete los datos del trabajador, revise la vista previa y use:
+https://felipepardobarrera.github.io/LIQUIDACION-DE-SUELDO/
 
-- `Imprimir / PDF` para imprimir o guardar como PDF.
-- `Descargar Word` para generar un archivo `.doc` compatible con Microsoft Word.
+## Uso local
 
-Los datos del empleador y las clausulas configurables se guardan en el navegador mediante almacenamiento local.
+Haz doble clic en `ABRIR_REMUNERACIONES.bat`.
 
-## Base legal incorporada
+Para apagar el servidor local, usa `CERRAR_REMUNERACIONES.bat`.
 
-La plantilla considera los campos minimos del articulo 10 del Codigo del Trabajo: lugar y fecha, individualizacion de las partes, naturaleza de los servicios, lugar de trabajo, remuneracion, jornada, plazo y demas pactos. Tambien incluye recordatorios operativos sobre escrituracion, firma en dos ejemplares y registro electronico ante la Direccion del Trabajo.
+## Mas informacion
 
-Debe revisarse cada contrato antes de firma, especialmente cuando existan jornadas excepcionales, teletrabajo, trabajadores menores de edad, labores agricolas, transporte, casa particular, plataformas digitales, subcontratacion, obra o faena, pactos de horas extraordinarias o beneficios variables.
+Revisa `README_REMUNERACIONES.md`.
