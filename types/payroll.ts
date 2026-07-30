@@ -130,6 +130,8 @@ export type PayrollResult = {
   input: PayrollInput;
   company: Company;
   worker: Worker;
+  uf: number;
+  healthRate: number;
   paidBaseSalary: number;
   taxableEarnings: number;
   nonTaxableEarnings: number;

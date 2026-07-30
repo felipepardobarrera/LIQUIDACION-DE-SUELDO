@@ -141,6 +141,8 @@ export function calcularLiquidacionFinal(
     input,
     company,
     worker,
+    uf: parameters.uf,
+    healthRate: parameters.healthRate,
     paidBaseSalary: earnings.paidBaseSalary,
     taxableEarnings: earnings.taxableEarnings,
     nonTaxableEarnings,

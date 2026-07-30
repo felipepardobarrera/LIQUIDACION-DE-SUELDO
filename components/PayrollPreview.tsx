@@ -1,8 +1,33 @@
 "use client";
 
 import type { PayrollResult } from "@/types/payroll";
-import { formatCurrency } from "@/lib/format";
-import { MoneyCell } from "@/components/ui";
+import { formatCurrency, formatNumber, numberToSpanishPesos } from "@/lib/format";
+
+function moneyPlain(value: number): string {
+  return new Intl.NumberFormat("es-CL", { maximumFractionDigits: 0 }).format(Math.round(value || 0));
+}
+
+function Row({ label, value, bold = false }: { label: string; value: string; bold?: boolean }) {
+  return (
+    <div className="grid grid-cols-[1fr_180px] border-x border-b border-black text-sm">
+      <div className={`px-2 py-1 ${bold ? "font-bold" : ""}`}>{label}</div>
+      <div className={`border-l border-black px-2 py-1 text-right ${bold ? "font-bold" : ""}`}>{value}</div>
+    </div>
+  );
+}
+
+function DataGrid({ rows }: { rows: Array<[string, string]> }) {
+  return (
+    <div className="border-t border-black">
+      {rows.map(([label, value]) => (
+        <div className="grid grid-cols-[150px_1fr] border-x border-b border-black text-sm" key={label}>
+          <div className="border-r border-black px-1 py-1">{label}</div>
+          <div className="px-1 py-1">{value || "-"}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export function PayrollPreview({ result }: { result: PayrollResult | null }) {
   if (!result) {
@@ -13,24 +38,21 @@ export function PayrollPreview({ result }: { result: PayrollResult | null }) {
     );
   }
 
+  const taxableTributary = Math.max(
+    0,
+    result.taxableEarnings - result.afpContribution - result.healthContribution - result.afcContribution - result.input.apv
+  );
+  const afpRate = result.taxableBasePension > 0 ? result.afpContribution / result.taxableBasePension : 0;
+  const afcRate = result.taxableBaseAfc > 0 ? result.afcContribution / result.taxableBaseAfc : 0;
+
   return (
-    <article className="print-page rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
-      <header className="border-b border-slate-200 pb-4">
-        <div className="flex flex-col justify-between gap-3 sm:flex-row">
-          <div>
-            <h2 className="text-xl font-bold text-slate-950">Liquidacion de sueldo</h2>
-            <p className="text-sm text-slate-600">Periodo remuneracional: {result.input.period}</p>
-          </div>
-          <div className="text-sm text-slate-600 sm:text-right">
-            <p className="font-semibold text-slate-900">{result.company.legalName}</p>
-            <p>RUT: {result.company.rut}</p>
-            <p>{result.company.address}, {result.company.commune}</p>
-          </div>
-        </div>
-      </header>
+    <article className="print-page bg-white p-8 font-serif text-black shadow-sm">
+      <h2 className="mx-auto mb-4 w-fit border-y-4 border-black px-1 text-center text-2xl font-bold text-blue-950">
+        LIQUIDACION MENSUAL REMUNERACIONES
+      </h2>
 
       {result.alerts.length > 0 ? (
-        <div className="my-4 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+        <div className="no-print mb-4 rounded-md border border-amber-300 bg-amber-50 p-3 font-sans text-sm text-amber-900">
           <strong>Alertas de validacion</strong>
           <ul className="mt-2 list-disc pl-5">
             {result.alerts.map((alert) => <li key={alert}>{alert}</li>)}
@@ -38,79 +60,91 @@ export function PayrollPreview({ result }: { result: PayrollResult | null }) {
         </div>
       ) : null}
 
-      <section className="grid gap-4 py-4 text-sm sm:grid-cols-2">
+      <section className="mb-3 grid gap-8 md:grid-cols-2">
         <div>
-          <h3 className="font-semibold text-slate-900">Trabajador</h3>
-          <p>{result.worker.fullName}</p>
-          <p>RUT: {result.worker.rut}</p>
-          <p>Cargo: {result.worker.position}</p>
-          <p>Fecha ingreso: {result.worker.startDate}</p>
+          <h3 className="text-lg font-bold">Datos Empresa</h3>
+          <DataGrid rows={[
+            ["Empresa", result.company.legalName],
+            ["R.U.T.", result.company.rut]
+          ]} />
         </div>
-        <div>
-          <h3 className="font-semibold text-slate-900">Contrato</h3>
-          <p>Tipo: {result.worker.contractType.replace("_", " ")}</p>
-          <p>Jornada semanal: {result.worker.weeklyHours} horas</p>
-          <p>Dias trabajados: {result.input.workedDays}</p>
-          <p>Ausencias: {result.input.absenceDays} | Licencias: {result.input.medicalLeaveDays}</p>
-        </div>
-      </section>
-
-      <section className="grid gap-5 md:grid-cols-2">
-        <div>
-          <h3 className="mb-2 font-semibold text-slate-900">Haberes imponibles</h3>
-          <MoneyCell label="Sueldo base contractual" value={formatCurrency(result.input.baseSalary)} />
-          <MoneyCell label="Sueldo base pagado" value={formatCurrency(result.paidBaseSalary)} />
-          <MoneyCell label="Gratificacion" value={formatCurrency(result.legalGratification)} />
-          <MoneyCell label="Horas extras" value={formatCurrency(result.overtimeAmount)} />
-          <MoneyCell label="Comisiones" value={formatCurrency(result.input.commissions)} />
-          <MoneyCell label="Bonos imponibles" value={formatCurrency(result.input.taxableBonuses)} />
-          <MoneyCell label="Semana corrida" value={formatCurrency(result.input.weekRun)} />
-          <MoneyCell label="Total imponible" value={formatCurrency(result.taxableEarnings)} />
-        </div>
-        <div>
-          <h3 className="mb-2 font-semibold text-slate-900">Descuentos</h3>
-          <MoneyCell label="AFP" value={formatCurrency(result.afpContribution)} />
-          <MoneyCell label="Salud" value={formatCurrency(result.healthContribution)} />
-          <MoneyCell label="AFC" value={formatCurrency(result.afcContribution)} />
-          <MoneyCell label="Impuesto Unico" value={formatCurrency(result.uniqueTax)} />
-          <MoneyCell label="Otros descuentos" value={formatCurrency(result.otherDeductionsTotal)} />
-          <MoneyCell label="Total descuentos" value={formatCurrency(result.totalDeductions)} />
+        <div className="pt-8">
+          <DataGrid rows={[
+            ["Periodo", result.input.period],
+            ["Direccion", `${result.company.address}${result.company.commune ? `, ${result.company.commune}` : ""}`]
+          ]} />
         </div>
       </section>
 
-      <section className="mt-5 grid gap-5 md:grid-cols-2">
+      <section className="mb-3 grid gap-8 md:grid-cols-2">
         <div>
-          <h3 className="mb-2 font-semibold text-slate-900">Haberes no imponibles</h3>
-          <MoneyCell label="Colacion" value={formatCurrency(result.input.mealAllowance)} />
-          <MoneyCell label="Movilizacion" value={formatCurrency(result.input.transportAllowance)} />
-          <MoneyCell label="Viaticos" value={formatCurrency(result.input.travelAllowance)} />
-          <MoneyCell label="Asignaciones" value={formatCurrency(result.input.nonTaxableAllowances)} />
-          <MoneyCell label="Total no imponible" value={formatCurrency(result.nonTaxableEarnings)} />
+          <h3 className="text-lg font-bold">Datos Trabajador</h3>
+          <DataGrid rows={[
+            ["Nombre", result.worker.fullName],
+            ["Tipo Sueldo", `Por Mes [Jornada ${result.worker.weeklyHours >= 40 ? "Completa" : "Parcial"}]`],
+            ["Centro Costo", result.worker.costCenter],
+            ["Tipo Empleado", "Activo"],
+            ["Labor", result.worker.position]
+          ]} />
         </div>
-        <div>
-          <h3 className="mb-2 font-semibold text-slate-900">Resumen</h3>
-          <MoneyCell label="Total haberes" value={formatCurrency(result.totalEarnings)} />
-          <MoneyCell label="Total descuentos" value={formatCurrency(result.totalDeductions)} />
-          <div className="mt-3 rounded-md bg-brand-50 p-4">
-            <p className="text-sm text-brand-900">Liquido a pagar</p>
-            <p className="text-2xl font-bold text-brand-900">{formatCurrency(result.netPay)}</p>
-          </div>
+        <div className="pt-8">
+          <DataGrid rows={[
+            ["R.U.T.", result.worker.rut],
+            ["Fecha Ingreso", result.worker.startDate],
+            ["Sueldo Base", moneyPlain(result.input.baseSalary)],
+            ["U.F.", formatNumber(result.uf, 2)],
+            ["H. Semanales", `${result.worker.weeklyHours} Horas`]
+          ]} />
         </div>
       </section>
 
-      <section className="mt-5 grid gap-3 text-sm sm:grid-cols-3">
-        <p>Valor dia: <strong>{formatCurrency(result.dayValue)}</strong></p>
-        <p>Valor hora ordinaria: <strong>{formatCurrency(result.ordinaryHourValue)}</strong></p>
-        <p>Valor hora extra: <strong>{formatCurrency(result.overtimeHourValue)}</strong></p>
-        <p>Vacaciones proporcionales: <strong>{result.vacationProvisionDays} dias</strong></p>
-        <p>Base finiquito referencial: <strong>{formatCurrency(result.severanceBase)}</strong></p>
+      <section>
+        <h3 className="border-b border-black text-lg font-bold">Detalle Liquidacion ({result.input.id})</h3>
+        <div className="border-x border-b border-black px-1 py-1 text-lg font-bold">Haberes</div>
+        <div className="border-x border-b border-black bg-slate-300 px-8 py-1 text-base font-bold">Imponibles</div>
+        <Row label={`Sueldo Base (${result.input.workedDays} dias)`} value={moneyPlain(result.paidBaseSalary)} />
+        <Row label="Gratificacion" value={moneyPlain(result.legalGratification)} />
+        {result.overtimeAmount > 0 ? <Row label="Horas Extras" value={moneyPlain(result.overtimeAmount)} /> : null}
+        {result.input.commissions > 0 ? <Row label="Comisiones" value={moneyPlain(result.input.commissions)} /> : null}
+        {result.input.taxableBonuses > 0 ? <Row label="Bonos Imponibles" value={moneyPlain(result.input.taxableBonuses)} /> : null}
+        {result.input.weekRun > 0 ? <Row label="Semana Corrida" value={moneyPlain(result.input.weekRun)} /> : null}
+        <Row label="Total Imponibles" value={moneyPlain(result.taxableEarnings)} bold />
+
+        <div className="border-x border-b border-black bg-slate-300 px-8 py-1 text-base font-bold">No Imponibles</div>
+        <Row label="Asignacion Colacion" value={moneyPlain(result.input.mealAllowance)} />
+        <Row label="Asignacion Movilizacion" value={moneyPlain(result.input.transportAllowance)} />
+        {result.input.travelAllowance > 0 ? <Row label="Viaticos" value={moneyPlain(result.input.travelAllowance)} /> : null}
+        {result.input.nonTaxableAllowances > 0 ? <Row label="Asignaciones No Imponibles" value={moneyPlain(result.input.nonTaxableAllowances)} /> : null}
+        <Row label="Total No Imponibles" value={moneyPlain(result.nonTaxableEarnings)} bold />
+        <Row label="Total Haberes" value={moneyPlain(result.totalEarnings)} bold />
+
+        <div className="mt-3 border-x border-b border-t border-black bg-slate-300 px-1 py-1 text-lg font-bold">Descuentos</div>
+        <Row label={`Prevision : ${result.worker.afp} ${formatNumber(afpRate * 100, 2)}% x ${formatCurrency(result.taxableBasePension)}`} value={moneyPlain(result.afpContribution)} />
+        <Row label={`${result.worker.healthSystem === "fonasa" ? "Fonasa" : "Isapre"}, Plan ${formatNumber(result.healthRate * 100, 2)}% del imponible x ${formatCurrency(result.taxableBaseHealth)}`} value={moneyPlain(result.healthContribution)} />
+        <Row label={`Impuesto a la Renta (Imponible Tributario ${formatCurrency(taxableTributary)})`} value={moneyPlain(result.uniqueTax)} />
+        <Row label={`Seguro Desempleo ${formatNumber(afcRate * 100, 2)}% imponible x ${formatCurrency(result.taxableBaseAfc)}`} value={moneyPlain(result.afcContribution)} />
+        {result.otherDeductionsTotal > 0 ? <Row label="Otros Descuentos" value={moneyPlain(result.otherDeductionsTotal)} /> : null}
+        <Row label="Total Descuentos" value={moneyPlain(result.totalDeductions)} bold />
+        <div className="mt-2" />
+        <Row label="Alcance Liquido" value={moneyPlain(result.netPay)} bold />
       </section>
 
-      <footer className="mt-8">
-        <p className="mb-8 text-sm text-slate-600">Observaciones: {result.input.observations || "Sin observaciones."}</p>
-        <div className="grid gap-8 text-center text-sm sm:grid-cols-2">
-          <div className="border-t border-slate-400 pt-2">Firma empleador</div>
-          <div className="border-t border-slate-400 pt-2">Firma trabajador</div>
+      <p className="mt-3 text-base">Son : {numberToSpanishPesos(result.netPay)}</p>
+      <p className="mt-3 text-base">
+        Certifico que he recibido de mi empleador a mi total y entera satisfaccion el saldo liquido indicado en la presente liquidacion,
+        sin tener cargo ni cobro posterior alguno que hacer, por los conceptos contenidos en esta liquidacion.
+      </p>
+
+      <footer className="mt-20 grid gap-10 text-center text-base md:grid-cols-2">
+        <div className="border-t border-black pt-1">
+          <p className="font-bold">{result.company.legalName || "Empleador"}</p>
+          <p>{result.company.rut}</p>
+          <p>Empleador</p>
+        </div>
+        <div className="border-t border-black pt-1">
+          <p className="font-bold">{result.worker.fullName || "Trabajador"}</p>
+          <p>{result.worker.rut}</p>
+          <p>Trabajador</p>
         </div>
       </footer>
     </article>
