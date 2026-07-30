@@ -8,6 +8,10 @@ La forma mas facil es hacer doble clic en:
 
 `ABRIR_REMUNERACIONES.bat`
 
+Para cerrarla completamente, usa:
+
+`CERRAR_REMUNERACIONES.bat`
+
 Si prefieres hacerlo manualmente:
 
 1. Instalar Node.js LTS.
@@ -55,3 +59,12 @@ Las fuentes oficiales sugeridas para actualizar parametros son Direccion del Tra
 - Superintendencia de Pensiones: https://www.spensiones.cl/
 - AFC Chile: https://www.afc.cl/
 - Previred, indicadores previsionales: https://www.previred.com/indicadores-previsionales/
+- Talana, indicadores previsionales y tributarios Previred/SII: https://web.talana.com/indicadores-previsionales-tributarios-actualizados-previred-sii
+
+## Periodos
+
+La aplicacion permite crear periodos mensuales, trabajar sobre uno activo y cerrarlo cuando el proceso de remuneraciones queda terminado. Un periodo cerrado bloquea la edicion de parametros y liquidaciones para evitar cambios accidentales.
+
+## Actualizacion de indicadores
+
+En la pantalla de parametros existe el boton `Actualizar indicadores`. La aplicacion intenta leer una fuente publica de indicadores Previred/SII y completar UF, UTM, IMM, topes, SIS y tasas AFP cuando esos datos son detectables. Si algun dato no aparece, queda igual para ingreso o revision manual.

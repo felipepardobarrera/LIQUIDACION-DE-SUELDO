@@ -24,4 +24,8 @@ El archivo es un iniciador local. Puedes elegir "Mas informacion" y luego "Ejecu
 
 ## Para cerrar la aplicacion
 
-Cierra la ventana negra que queda abierta, o presiona `Ctrl + C` dentro de esa ventana.
+Cierra la ventana negra que queda abierta, presiona `Ctrl + C` dentro de esa ventana, o haz doble clic en:
+
+`CERRAR_REMUNERACIONES.bat`
+
+Asi la aplicacion no queda ocupando recursos cuando no la estas usando.

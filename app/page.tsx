@@ -2,13 +2,13 @@
 
 import { useMemo, useState } from "react";
 import type { ComponentProps } from "react";
-import { Calculator, Download, FileSpreadsheet, Printer, Save } from "lucide-react";
+import { Calculator, Download, FileSpreadsheet, Printer, RefreshCw, Save } from "lucide-react";
 import { emptyMonthlyParameters } from "@/data/empty-monthly-parameters";
 import { calcularLiquidacionFinal } from "@/lib/payroll/calculations";
 import { formatCurrency, uid } from "@/lib/format";
 import { useLocalStorageState } from "@/lib/storage";
 import { generarExcel, generarPDF } from "@/services/exporters";
-import type { Company, MonthlyParameters, PayrollInput, PayrollResult, Worker } from "@/types/payroll";
+import type { Company, IndicatorImportResult, MonthlyParameters, PayrollInput, PayrollPeriod, PayrollResult, Worker } from "@/types/payroll";
 import { Button, Card, Field, SelectField, TextAreaField, cn } from "@/components/ui";
 import { PayrollPreview } from "@/components/PayrollPreview";
 
@@ -78,6 +78,7 @@ const emptyPayroll: PayrollInput = {
 
 const tabs = [
   "Dashboard",
+  "Periodos",
   "Parametros",
   "Empresa",
   "Trabajador",
@@ -91,6 +92,10 @@ function NumberField(props: Omit<ComponentProps<typeof Field>, "type">) {
   return <Field {...props} type="number" step="0.0001" />;
 }
 
+function withoutUndefined<T extends Record<string, unknown>>(value: T): Partial<T> {
+  return Object.fromEntries(Object.entries(value).filter(([, entry]) => entry !== undefined)) as Partial<T>;
+}
+
 export default function Home() {
   const [activeTab, setActiveTab] = useState<Tab>("Dashboard");
   const [parameters, setParameters] = useLocalStorageState<MonthlyParameters>("payroll.parameters", emptyMonthlyParameters);
@@ -98,6 +103,10 @@ export default function Home() {
   const [worker, setWorker] = useLocalStorageState<Worker>("payroll.worker", emptyWorker);
   const [payroll, setPayroll] = useLocalStorageState<PayrollInput>("payroll.draft", emptyPayroll);
   const [history, setHistory] = useLocalStorageState<PayrollResult[]>("payroll.history", []);
+  const [periods, setPeriods] = useLocalStorageState<PayrollPeriod[]>("payroll.periods", []);
+
+  const activePeriod = periods.find((period) => period.period === payroll.period || period.period === parameters.period);
+  const isPeriodClosed = activePeriod?.status === "closed";
 
   const result = useMemo(() => {
     if (!company.legalName && !worker.fullName && !payroll.baseSalary) return null;
@@ -105,7 +114,7 @@ export default function Home() {
   }, [company, parameters, payroll, worker]);
 
   const saveHistory = () => {
-    if (!result) return;
+    if (!result || isPeriodClosed) return;
     setHistory([{ ...result, input: { ...result.input, id: uid("payroll") } }, ...history]);
   };
 
@@ -137,7 +146,7 @@ export default function Home() {
             <Button variant="secondary" disabled={!result} onClick={() => window.print()}>
               <Printer className="mr-2 h-4 w-4" /> Imprimir
             </Button>
-            <Button disabled={!result} onClick={saveHistory}>
+            <Button disabled={!result || isPeriodClosed} onClick={saveHistory}>
               <Save className="mr-2 h-4 w-4" /> Guardar
             </Button>
           </div>
@@ -172,6 +181,7 @@ export default function Home() {
               <Card title="Estado del flujo">
                 <div className="space-y-3 text-sm">
                   <Status label="Parametros mensuales" ok={Boolean(parameters.period && parameters.uf && parameters.utm)} />
+                  <Status label={`Periodo ${activePeriod?.label ?? "seleccionado"}`} ok={Boolean(activePeriod && !isPeriodClosed)} />
                   <Status label="Empresa" ok={Boolean(company.legalName && company.rut)} />
                   <Status label="Trabajador" ok={Boolean(worker.fullName && worker.rut && worker.afp)} />
                   <Status label="Liquidacion" ok={Boolean(payroll.period && payroll.baseSalary)} />
@@ -182,18 +192,117 @@ export default function Home() {
           </div>
         ) : null}
 
-        {activeTab === "Parametros" ? <ParametersForm parameters={parameters} setParameters={setParameters} /> : null}
+        {activeTab === "Periodos" ? (
+          <PeriodsForm
+            periods={periods}
+            setPeriods={setPeriods}
+            activePeriod={activePeriod}
+            onSelect={(period) => {
+              setParameters({ ...parameters, period });
+              setPayroll({ ...payroll, period });
+            }}
+          />
+        ) : null}
+        {activeTab === "Parametros" ? <ParametersForm parameters={parameters} setParameters={setParameters} disabled={isPeriodClosed} /> : null}
         {activeTab === "Empresa" ? <CompanyForm company={company} setCompany={setCompany} /> : null}
         {activeTab === "Trabajador" ? <WorkerForm worker={worker} setWorker={setWorker} parameters={parameters} /> : null}
         {activeTab === "Liquidacion" ? (
           <div className="grid gap-5 xl:grid-cols-[0.9fr_1.1fr]">
-            <PayrollForm payroll={payroll} setPayroll={setPayroll} />
+            <PayrollForm payroll={payroll} setPayroll={setPayroll} disabled={isPeriodClosed} />
             <PayrollPreview result={result} />
           </div>
         ) : null}
         {activeTab === "Historial" ? <History history={history} setHistory={setHistory} /> : null}
       </div>
     </main>
+  );
+}
+
+function currentPeriodValue() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function PeriodsForm({
+  periods,
+  setPeriods,
+  activePeriod,
+  onSelect
+}: {
+  periods: PayrollPeriod[];
+  setPeriods: (value: PayrollPeriod[]) => void;
+  activePeriod?: PayrollPeriod;
+  onSelect: (period: string) => void;
+}) {
+  const [newPeriod, setNewPeriod] = useState(currentPeriodValue());
+
+  const createPeriod = () => {
+    if (!newPeriod || periods.some((period) => period.period === newPeriod)) return;
+    const created: PayrollPeriod = {
+      id: uid("period"),
+      period: newPeriod,
+      label: newPeriod,
+      status: "open",
+      openedAt: new Date().toISOString()
+    };
+    setPeriods([created, ...periods]);
+    onSelect(created.period);
+  };
+
+  const updatePeriod = (target: PayrollPeriod, patch: Partial<PayrollPeriod>) => {
+    setPeriods(periods.map((period) => period.id === target.id ? { ...period, ...patch } : period));
+  };
+
+  return (
+    <Card title="Periodos de trabajo">
+      <div className="grid gap-4 md:grid-cols-[1fr_auto]">
+        <Field label="Nuevo periodo" type="month" value={newPeriod} onChange={(event) => setNewPeriod(event.target.value)} />
+        <div className="flex items-end">
+          <Button onClick={createPeriod}>Crear periodo</Button>
+        </div>
+      </div>
+
+      <div className="mt-5 overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-slate-200 text-slate-500">
+            <tr>
+              <th className="py-2">Periodo</th>
+              <th>Estado</th>
+              <th>Abierto</th>
+              <th>Cerrado</th>
+              <th className="text-right">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            {periods.map((period) => (
+              <tr className="border-b border-slate-100" key={period.id}>
+                <td className="py-3 font-semibold">{period.label}</td>
+                <td>
+                  <span className={cn("rounded-full px-2 py-1 text-xs font-semibold", period.status === "open" ? "bg-green-100 text-green-700" : "bg-slate-200 text-slate-700")}>
+                    {period.status === "open" ? "Abierto" : "Cerrado"}
+                  </span>
+                </td>
+                <td>{new Date(period.openedAt).toLocaleString("es-CL")}</td>
+                <td>{period.closedAt ? new Date(period.closedAt).toLocaleString("es-CL") : "-"}</td>
+                <td className="space-x-2 text-right">
+                  <Button variant="secondary" onClick={() => onSelect(period.period)}>Trabajar</Button>
+                  {period.status === "open" ? (
+                    <Button variant="danger" onClick={() => updatePeriod(period, { status: "closed", closedAt: new Date().toISOString() })}>Cerrar</Button>
+                  ) : (
+                    <Button variant="secondary" onClick={() => updatePeriod(period, { status: "open", closedAt: undefined })}>Reabrir</Button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {periods.length === 0 ? <p className="py-5 text-sm text-slate-500">Crea un periodo para comenzar a calcular remuneraciones.</p> : null}
+      </div>
+
+      <p className="mt-4 rounded-md bg-slate-50 p-3 text-sm text-slate-600">
+        Periodo activo: <strong>{activePeriod?.label ?? "sin seleccionar"}</strong>. Al cerrar un periodo se bloquea la edicion de parametros y liquidacion, pero puedes seguir exportando respaldos.
+      </p>
+    </Card>
   );
 }
 
@@ -210,11 +319,15 @@ function Status({ label, ok }: { label: string; ok: boolean }) {
 
 function ParametersForm({
   parameters,
-  setParameters
+  setParameters,
+  disabled
 }: {
   parameters: MonthlyParameters;
   setParameters: (value: MonthlyParameters) => void;
+  disabled: boolean;
 }) {
+  const [loading, setLoading] = useState(false);
+  const [importNotes, setImportNotes] = useState<string[]>([]);
   const set = (patch: Partial<MonthlyParameters>) => setParameters({ ...parameters, ...patch });
   const updateAfp = (index: number, patch: Partial<{ name: string; workerRate: number }>) => {
     const afpRates = parameters.afpRates.map((row, current) => current === index ? { ...row, ...patch } : row);
@@ -224,43 +337,81 @@ function ParametersForm({
     const taxBrackets = parameters.taxBrackets.map((row, current) => current === index ? { ...row, ...patch } : row);
     set({ taxBrackets });
   };
+  const updateFromIndicators = async () => {
+    setLoading(true);
+    try {
+      const response = await fetch("/api/indicadores", { cache: "no-store" });
+      const data = await response.json() as IndicatorImportResult;
+      setImportNotes(data.notes);
+      const importedParameters = withoutUndefined(data.parameters as Record<string, unknown>) as Partial<MonthlyParameters>;
+      setParameters({
+        ...parameters,
+        ...importedParameters,
+        period: parameters.period,
+        effectiveFrom: parameters.effectiveFrom || new Date().toISOString().slice(0, 10)
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <Card title="Configuracion de parametros mensuales">
+      {disabled ? (
+        <div className="mb-4 rounded-md border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">
+          Este periodo esta cerrado. Reabre el periodo para modificar parametros.
+        </div>
+      ) : null}
+      <div className="mb-5 flex flex-wrap items-center gap-2">
+        <Button variant="secondary" disabled={disabled || loading} onClick={updateFromIndicators}>
+          <RefreshCw className="mr-2 h-4 w-4" /> {loading ? "Actualizando..." : "Actualizar indicadores"}
+        </Button>
+        {parameters.sourceUrl ? (
+          <a className="text-sm font-semibold text-brand-700 underline" href={parameters.sourceUrl} target="_blank">
+            Ver fuente usada
+          </a>
+        ) : null}
+        {parameters.sourceCheckedAt ? <span className="text-sm text-slate-500">Ultima revision: {new Date(parameters.sourceCheckedAt).toLocaleString("es-CL")}</span> : null}
+      </div>
+      {importNotes.length > 0 ? (
+        <div className="mb-5 rounded-md border border-brand-100 bg-brand-50 p-3 text-sm text-brand-900">
+          {importNotes.map((note) => <p key={note}>{note}</p>)}
+        </div>
+      ) : null}
       <div className="grid gap-4 md:grid-cols-3">
-        <Field label="Periodo" value={parameters.period} placeholder="2026-06" onChange={(e) => set({ period: e.target.value })} />
-        <NumberField label="UF" value={parameters.uf} onChange={(e) => set({ uf: Number(e.target.value) })} />
-        <NumberField label="UTM" value={parameters.utm} onChange={(e) => set({ utm: Number(e.target.value) })} />
-        <NumberField label="IMM" value={parameters.imm} onChange={(e) => set({ imm: Number(e.target.value) })} />
-        <NumberField label="Dias base mes remuneracional" value={parameters.standardMonthlyDays} onChange={(e) => set({ standardMonthlyDays: Number(e.target.value) })} />
-        <NumberField label="Tope AFP en UF" value={parameters.afpTaxableCapUf} onChange={(e) => set({ afpTaxableCapUf: Number(e.target.value) })} />
-        <NumberField label="Tope salud en UF" value={parameters.healthTaxableCapUf} onChange={(e) => set({ healthTaxableCapUf: Number(e.target.value) })} />
-        <NumberField label="Tope AFC en UF" value={parameters.afcTaxableCapUf} onChange={(e) => set({ afcTaxableCapUf: Number(e.target.value) })} />
-        <NumberField label="Jornada maxima semanal" value={parameters.maxWeeklyHours} onChange={(e) => set({ maxWeeklyHours: Number(e.target.value) })} />
-        <NumberField label="Salud trabajador" value={parameters.healthRate} onChange={(e) => set({ healthRate: Number(e.target.value) })} />
-        <NumberField label="SIS" value={parameters.sisRate} onChange={(e) => set({ sisRate: Number(e.target.value) })} />
-        <NumberField label="AFC trabajador indefinido" value={parameters.afcWorkerRateIndefinite} onChange={(e) => set({ afcWorkerRateIndefinite: Number(e.target.value) })} />
-        <NumberField label="AFC trabajador plazo/obra" value={parameters.afcWorkerRateFixedTerm} onChange={(e) => set({ afcWorkerRateFixedTerm: Number(e.target.value) })} />
-        <NumberField label="AFC empleador indefinido" value={parameters.afcEmployerRateIndefinite} onChange={(e) => set({ afcEmployerRateIndefinite: Number(e.target.value) })} />
-        <NumberField label="AFC empleador plazo/obra" value={parameters.afcEmployerRateFixedTerm} onChange={(e) => set({ afcEmployerRateFixedTerm: Number(e.target.value) })} />
-        <NumberField label="Mutualidad" value={parameters.mutualRate} onChange={(e) => set({ mutualRate: Number(e.target.value) })} />
-        <NumberField label="Recargo hora extra" value={parameters.overtimeSurchargeRate} onChange={(e) => set({ overtimeSurchargeRate: Number(e.target.value) })} />
-        <NumberField label="Gratificacion legal" value={parameters.legalGratificationRate} onChange={(e) => set({ legalGratificationRate: Number(e.target.value) })} />
-        <NumberField label="Tope gratificacion en IMM mensual" value={parameters.legalGratificationMonthlyCapImm} onChange={(e) => set({ legalGratificationMonthlyCapImm: Number(e.target.value) })} />
-        <Field label="Fecha vigencia" type="date" value={parameters.effectiveFrom} onChange={(e) => set({ effectiveFrom: e.target.value })} />
+        <Field disabled={disabled} label="Periodo" value={parameters.period} placeholder="2026-06" onChange={(e) => set({ period: e.target.value })} />
+        <NumberField disabled={disabled} label="UF" value={parameters.uf} onChange={(e) => set({ uf: Number(e.target.value) })} />
+        <NumberField disabled={disabled} label="UTM" value={parameters.utm} onChange={(e) => set({ utm: Number(e.target.value) })} />
+        <NumberField disabled={disabled} label="IMM" value={parameters.imm} onChange={(e) => set({ imm: Number(e.target.value) })} />
+        <NumberField disabled={disabled} label="Dias base mes remuneracional" value={parameters.standardMonthlyDays} onChange={(e) => set({ standardMonthlyDays: Number(e.target.value) })} />
+        <NumberField disabled={disabled} label="Tope AFP en UF" value={parameters.afpTaxableCapUf} onChange={(e) => set({ afpTaxableCapUf: Number(e.target.value) })} />
+        <NumberField disabled={disabled} label="Tope salud en UF" value={parameters.healthTaxableCapUf} onChange={(e) => set({ healthTaxableCapUf: Number(e.target.value) })} />
+        <NumberField disabled={disabled} label="Tope AFC en UF" value={parameters.afcTaxableCapUf} onChange={(e) => set({ afcTaxableCapUf: Number(e.target.value) })} />
+        <NumberField disabled={disabled} label="Jornada maxima semanal" value={parameters.maxWeeklyHours} onChange={(e) => set({ maxWeeklyHours: Number(e.target.value) })} />
+        <NumberField disabled={disabled} label="Salud trabajador" value={parameters.healthRate} onChange={(e) => set({ healthRate: Number(e.target.value) })} />
+        <NumberField disabled={disabled} label="SIS" value={parameters.sisRate} onChange={(e) => set({ sisRate: Number(e.target.value) })} />
+        <NumberField disabled={disabled} label="AFC trabajador indefinido" value={parameters.afcWorkerRateIndefinite} onChange={(e) => set({ afcWorkerRateIndefinite: Number(e.target.value) })} />
+        <NumberField disabled={disabled} label="AFC trabajador plazo/obra" value={parameters.afcWorkerRateFixedTerm} onChange={(e) => set({ afcWorkerRateFixedTerm: Number(e.target.value) })} />
+        <NumberField disabled={disabled} label="AFC empleador indefinido" value={parameters.afcEmployerRateIndefinite} onChange={(e) => set({ afcEmployerRateIndefinite: Number(e.target.value) })} />
+        <NumberField disabled={disabled} label="AFC empleador plazo/obra" value={parameters.afcEmployerRateFixedTerm} onChange={(e) => set({ afcEmployerRateFixedTerm: Number(e.target.value) })} />
+        <NumberField disabled={disabled} label="Mutualidad" value={parameters.mutualRate} onChange={(e) => set({ mutualRate: Number(e.target.value) })} />
+        <NumberField disabled={disabled} label="Recargo hora extra" value={parameters.overtimeSurchargeRate} onChange={(e) => set({ overtimeSurchargeRate: Number(e.target.value) })} />
+        <NumberField disabled={disabled} label="Gratificacion legal" value={parameters.legalGratificationRate} onChange={(e) => set({ legalGratificationRate: Number(e.target.value) })} />
+        <NumberField disabled={disabled} label="Tope gratificacion en IMM mensual" value={parameters.legalGratificationMonthlyCapImm} onChange={(e) => set({ legalGratificationMonthlyCapImm: Number(e.target.value) })} />
+        <Field disabled={disabled} label="Fecha vigencia" type="date" value={parameters.effectiveFrom} onChange={(e) => set({ effectiveFrom: e.target.value })} />
       </div>
 
       <div className="mt-6 grid gap-5 lg:grid-cols-2">
         <div>
           <div className="mb-2 flex items-center justify-between">
             <h3 className="font-semibold">Porcentajes AFP</h3>
-            <Button variant="secondary" onClick={() => set({ afpRates: [...parameters.afpRates, { name: "", workerRate: 0 }] })}>Agregar AFP</Button>
+            <Button variant="secondary" disabled={disabled} onClick={() => set({ afpRates: [...parameters.afpRates, { name: "", workerRate: 0 }] })}>Agregar AFP</Button>
           </div>
           <div className="space-y-2">
             {parameters.afpRates.map((rate, index) => (
               <div className="grid gap-2 sm:grid-cols-2" key={index}>
-                <Field label="AFP" value={rate.name} onChange={(e) => updateAfp(index, { name: e.target.value })} />
-                <NumberField label="Porcentaje trabajador" value={rate.workerRate} onChange={(e) => updateAfp(index, { workerRate: Number(e.target.value) })} />
+                <Field disabled={disabled} label="AFP" value={rate.name} onChange={(e) => updateAfp(index, { name: e.target.value })} />
+                <NumberField disabled={disabled} label="Porcentaje trabajador" value={rate.workerRate} onChange={(e) => updateAfp(index, { workerRate: Number(e.target.value) })} />
               </div>
             ))}
           </div>
@@ -269,15 +420,15 @@ function ParametersForm({
         <div>
           <div className="mb-2 flex items-center justify-between">
             <h3 className="font-semibold">Tabla Impuesto Unico</h3>
-            <Button variant="secondary" onClick={() => set({ taxBrackets: [...parameters.taxBrackets, { fromUtm: 0, toUtm: undefined, factor: 0, rebateUtm: 0 }] })}>Agregar tramo</Button>
+            <Button variant="secondary" disabled={disabled} onClick={() => set({ taxBrackets: [...parameters.taxBrackets, { fromUtm: 0, toUtm: undefined, factor: 0, rebateUtm: 0 }] })}>Agregar tramo</Button>
           </div>
           <div className="space-y-2">
             {parameters.taxBrackets.map((row, index) => (
               <div className="grid gap-2 sm:grid-cols-4" key={index}>
-                <NumberField label="Desde UTM" value={row.fromUtm} onChange={(e) => updateTax(index, { fromUtm: Number(e.target.value) })} />
-                <NumberField label="Hasta UTM" value={row.toUtm ?? ""} onChange={(e) => updateTax(index, { toUtm: e.target.value ? Number(e.target.value) : undefined })} />
-                <NumberField label="Factor" value={row.factor} onChange={(e) => updateTax(index, { factor: Number(e.target.value) })} />
-                <NumberField label="Rebaja UTM" value={row.rebateUtm} onChange={(e) => updateTax(index, { rebateUtm: Number(e.target.value) })} />
+                <NumberField disabled={disabled} label="Desde UTM" value={row.fromUtm} onChange={(e) => updateTax(index, { fromUtm: Number(e.target.value) })} />
+                <NumberField disabled={disabled} label="Hasta UTM" value={row.toUtm ?? ""} onChange={(e) => updateTax(index, { toUtm: e.target.value ? Number(e.target.value) : undefined })} />
+                <NumberField disabled={disabled} label="Factor" value={row.factor} onChange={(e) => updateTax(index, { factor: Number(e.target.value) })} />
+                <NumberField disabled={disabled} label="Rebaja UTM" value={row.rebateUtm} onChange={(e) => updateTax(index, { rebateUtm: Number(e.target.value) })} />
               </div>
             ))}
           </div>
@@ -355,36 +506,49 @@ function WorkerForm({
   );
 }
 
-function PayrollForm({ payroll, setPayroll }: { payroll: PayrollInput; setPayroll: (value: PayrollInput) => void }) {
+function PayrollForm({
+  payroll,
+  setPayroll,
+  disabled
+}: {
+  payroll: PayrollInput;
+  setPayroll: (value: PayrollInput) => void;
+  disabled: boolean;
+}) {
   const set = (patch: Partial<PayrollInput>) => setPayroll({ ...payroll, ...patch });
   return (
     <Card title="Formulario de liquidacion">
+      {disabled ? (
+        <div className="mb-4 rounded-md border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">
+          Este periodo esta cerrado. Reabre el periodo para modificar la liquidacion.
+        </div>
+      ) : null}
       <div className="grid gap-4 md:grid-cols-2">
-        <Field label="Periodo" value={payroll.period} placeholder="2026-06" onChange={(e) => set({ period: e.target.value })} />
-        <NumberField label="Sueldo base" value={payroll.baseSalary} onChange={(e) => set({ baseSalary: Number(e.target.value) })} />
-        <NumberField label="Gratificacion informada" value={payroll.gratification} onChange={(e) => set({ gratification: Number(e.target.value) })} />
-        <NumberField label="Horas extras" value={payroll.overtimeHours} onChange={(e) => set({ overtimeHours: Number(e.target.value) })} />
-        <NumberField label="Comisiones" value={payroll.commissions} onChange={(e) => set({ commissions: Number(e.target.value) })} />
-        <NumberField label="Bonos imponibles" value={payroll.taxableBonuses} onChange={(e) => set({ taxableBonuses: Number(e.target.value) })} />
-        <NumberField label="Semana corrida" value={payroll.weekRun} onChange={(e) => set({ weekRun: Number(e.target.value) })} />
-        <NumberField label="Colacion" value={payroll.mealAllowance} onChange={(e) => set({ mealAllowance: Number(e.target.value) })} />
-        <NumberField label="Movilizacion" value={payroll.transportAllowance} onChange={(e) => set({ transportAllowance: Number(e.target.value) })} />
-        <NumberField label="Viaticos" value={payroll.travelAllowance} onChange={(e) => set({ travelAllowance: Number(e.target.value) })} />
-        <NumberField label="Asignaciones no imponibles" value={payroll.nonTaxableAllowances} onChange={(e) => set({ nonTaxableAllowances: Number(e.target.value) })} />
-        <NumberField label="Anticipos" value={payroll.advances} onChange={(e) => set({ advances: Number(e.target.value) })} />
-        <NumberField label="Prestamos" value={payroll.loans} onChange={(e) => set({ loans: Number(e.target.value) })} />
-        <NumberField label="Descuentos judiciales" value={payroll.judicialDeductions} onChange={(e) => set({ judicialDeductions: Number(e.target.value) })} />
-        <NumberField label="APV" value={payroll.apv} onChange={(e) => set({ apv: Number(e.target.value) })} />
-        <NumberField label="Cuenta 2" value={payroll.account2} onChange={(e) => set({ account2: Number(e.target.value) })} />
-        <NumberField label="Cuota sindical" value={payroll.unionFee} onChange={(e) => set({ unionFee: Number(e.target.value) })} />
-        <NumberField label="Otros descuentos" value={payroll.otherDeductions} onChange={(e) => set({ otherDeductions: Number(e.target.value) })} />
-        <NumberField label="Dias trabajados" value={payroll.workedDays} onChange={(e) => set({ workedDays: Number(e.target.value) })} />
-        <NumberField label="Ausencias" value={payroll.absenceDays} onChange={(e) => set({ absenceDays: Number(e.target.value) })} />
-        <NumberField label="Licencias medicas" value={payroll.medicalLeaveDays} onChange={(e) => set({ medicalLeaveDays: Number(e.target.value) })} />
-        <NumberField label="Vacaciones usadas" value={payroll.vacationDays} onChange={(e) => set({ vacationDays: Number(e.target.value) })} />
+        <Field disabled={disabled} label="Periodo" value={payroll.period} placeholder="2026-06" onChange={(e) => set({ period: e.target.value })} />
+        <NumberField disabled={disabled} label="Sueldo base" value={payroll.baseSalary} onChange={(e) => set({ baseSalary: Number(e.target.value) })} />
+        <NumberField disabled={disabled} label="Gratificacion informada" value={payroll.gratification} onChange={(e) => set({ gratification: Number(e.target.value) })} />
+        <NumberField disabled={disabled} label="Horas extras" value={payroll.overtimeHours} onChange={(e) => set({ overtimeHours: Number(e.target.value) })} />
+        <NumberField disabled={disabled} label="Comisiones" value={payroll.commissions} onChange={(e) => set({ commissions: Number(e.target.value) })} />
+        <NumberField disabled={disabled} label="Bonos imponibles" value={payroll.taxableBonuses} onChange={(e) => set({ taxableBonuses: Number(e.target.value) })} />
+        <NumberField disabled={disabled} label="Semana corrida" value={payroll.weekRun} onChange={(e) => set({ weekRun: Number(e.target.value) })} />
+        <NumberField disabled={disabled} label="Colacion" value={payroll.mealAllowance} onChange={(e) => set({ mealAllowance: Number(e.target.value) })} />
+        <NumberField disabled={disabled} label="Movilizacion" value={payroll.transportAllowance} onChange={(e) => set({ transportAllowance: Number(e.target.value) })} />
+        <NumberField disabled={disabled} label="Viaticos" value={payroll.travelAllowance} onChange={(e) => set({ travelAllowance: Number(e.target.value) })} />
+        <NumberField disabled={disabled} label="Asignaciones no imponibles" value={payroll.nonTaxableAllowances} onChange={(e) => set({ nonTaxableAllowances: Number(e.target.value) })} />
+        <NumberField disabled={disabled} label="Anticipos" value={payroll.advances} onChange={(e) => set({ advances: Number(e.target.value) })} />
+        <NumberField disabled={disabled} label="Prestamos" value={payroll.loans} onChange={(e) => set({ loans: Number(e.target.value) })} />
+        <NumberField disabled={disabled} label="Descuentos judiciales" value={payroll.judicialDeductions} onChange={(e) => set({ judicialDeductions: Number(e.target.value) })} />
+        <NumberField disabled={disabled} label="APV" value={payroll.apv} onChange={(e) => set({ apv: Number(e.target.value) })} />
+        <NumberField disabled={disabled} label="Cuenta 2" value={payroll.account2} onChange={(e) => set({ account2: Number(e.target.value) })} />
+        <NumberField disabled={disabled} label="Cuota sindical" value={payroll.unionFee} onChange={(e) => set({ unionFee: Number(e.target.value) })} />
+        <NumberField disabled={disabled} label="Otros descuentos" value={payroll.otherDeductions} onChange={(e) => set({ otherDeductions: Number(e.target.value) })} />
+        <NumberField disabled={disabled} label="Dias trabajados" value={payroll.workedDays} onChange={(e) => set({ workedDays: Number(e.target.value) })} />
+        <NumberField disabled={disabled} label="Ausencias" value={payroll.absenceDays} onChange={(e) => set({ absenceDays: Number(e.target.value) })} />
+        <NumberField disabled={disabled} label="Licencias medicas" value={payroll.medicalLeaveDays} onChange={(e) => set({ medicalLeaveDays: Number(e.target.value) })} />
+        <NumberField disabled={disabled} label="Vacaciones usadas" value={payroll.vacationDays} onChange={(e) => set({ vacationDays: Number(e.target.value) })} />
       </div>
       <div className="mt-4">
-        <TextAreaField label="Observaciones" value={payroll.observations} onChange={(e) => set({ observations: e.target.value })} />
+        <TextAreaField disabled={disabled} label="Observaciones" value={payroll.observations} onChange={(e) => set({ observations: e.target.value })} />
       </div>
       <p className="mt-4 rounded-md bg-slate-50 p-3 text-sm text-slate-600">
         La gratificacion se calcula automaticamente si el campo queda en cero. Los descuentos legales usan los parametros mensuales configurados.

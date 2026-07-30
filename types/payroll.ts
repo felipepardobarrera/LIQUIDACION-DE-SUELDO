@@ -48,6 +48,15 @@ export type TaxBracket = {
   rebateUtm: number;
 };
 
+export type PayrollPeriod = {
+  id: string;
+  period: string;
+  label: string;
+  status: "open" | "closed";
+  openedAt: string;
+  closedAt?: string;
+};
+
 export type MonthlyParameters = {
   id: string;
   period: string;
@@ -72,6 +81,18 @@ export type MonthlyParameters = {
   afpRates: AfpRate[];
   taxBrackets: TaxBracket[];
   effectiveFrom: string;
+  sourceName?: string;
+  sourceUrl?: string;
+  sourceCheckedAt?: string;
+};
+
+export type IndicatorImportResult = {
+  ok: boolean;
+  sourceName: string;
+  sourceUrl: string;
+  checkedAt: string;
+  parameters: Partial<MonthlyParameters>;
+  notes: string[];
 };
 
 export type PayrollInput = {
