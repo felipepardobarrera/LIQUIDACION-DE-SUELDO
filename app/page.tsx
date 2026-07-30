@@ -4,12 +4,12 @@ import { useMemo, useState } from "react";
 import type { ComponentProps } from "react";
 import { Calculator, Download, FileSpreadsheet, Printer, RefreshCw, Save } from "lucide-react";
 import { emptyMonthlyParameters } from "@/data/empty-monthly-parameters";
-import { indicatorSources, parseIndicatorHtml } from "@/lib/indicators/previred";
+import { indicatorSources } from "@/lib/indicators/previred";
 import { calcularLiquidacionFinal } from "@/lib/payroll/calculations";
 import { formatCurrency, uid } from "@/lib/format";
 import { useLocalStorageState } from "@/lib/storage";
 import { generarExcel, generarPDF } from "@/services/exporters";
-import type { Company, IndicatorImportResult, MonthlyParameters, PayrollInput, PayrollPeriod, PayrollResult, Worker } from "@/types/payroll";
+import type { Company, MonthlyParameters, PayrollInput, PayrollPeriod, PayrollResult, Worker } from "@/types/payroll";
 import { Button, Card, Field, SelectField, TextAreaField, cn } from "@/components/ui";
 import { PayrollPreview } from "@/components/PayrollPreview";
 
@@ -93,14 +93,11 @@ function NumberField(props: Omit<ComponentProps<typeof Field>, "type">) {
   return <Field {...props} type="number" step="0.0001" />;
 }
 
-function withoutUndefined<T extends Record<string, unknown>>(value: T): Partial<T> {
-  return Object.fromEntries(Object.entries(value).filter(([, entry]) => entry !== undefined)) as Partial<T>;
-}
-
 export default function Home() {
   const [activeTab, setActiveTab] = useState<Tab>("Dashboard");
   const [parameters, setParameters] = useLocalStorageState<MonthlyParameters>("payroll.parameters", emptyMonthlyParameters);
-  const [company, setCompany] = useLocalStorageState<Company>("payroll.company", emptyCompany);
+  const [companies, setCompanies] = useLocalStorageState<Company[]>("payroll.companies", [emptyCompany]);
+  const [selectedCompanyId, setSelectedCompanyId] = useLocalStorageState<string>("payroll.selectedCompanyId", emptyCompany.id);
   const [worker, setWorker] = useLocalStorageState<Worker>("payroll.worker", emptyWorker);
   const [payroll, setPayroll] = useLocalStorageState<PayrollInput>("payroll.draft", emptyPayroll);
   const [history, setHistory] = useLocalStorageState<PayrollResult[]>("payroll.history", []);
@@ -108,6 +105,7 @@ export default function Home() {
 
   const activePeriod = periods.find((period) => period.period === payroll.period || period.period === parameters.period);
   const isPeriodClosed = activePeriod?.status === "closed";
+  const company = companies.find((item) => item.id === selectedCompanyId) ?? companies[0] ?? emptyCompany;
 
   const result = useMemo(() => {
     if (!company.legalName && !worker.fullName && !payroll.baseSalary) return null;
@@ -205,7 +203,17 @@ export default function Home() {
           />
         ) : null}
         {activeTab === "Parametros" ? <ParametersForm parameters={parameters} setParameters={setParameters} disabled={isPeriodClosed} /> : null}
-        {activeTab === "Empresa" ? <CompanyForm company={company} setCompany={setCompany} /> : null}
+        {activeTab === "Empresa" ? (
+          <CompanyForm
+            companies={companies}
+            selectedCompanyId={selectedCompanyId}
+            setCompanies={setCompanies}
+            setSelectedCompanyId={(id) => {
+              setSelectedCompanyId(id);
+              setPayroll({ ...payroll, companyId: id });
+            }}
+          />
+        ) : null}
         {activeTab === "Trabajador" ? <WorkerForm worker={worker} setWorker={setWorker} parameters={parameters} /> : null}
         {activeTab === "Liquidacion" ? (
           <div className="grid gap-5 xl:grid-cols-[0.9fr_1.1fr]">
@@ -224,6 +232,21 @@ function currentPeriodValue() {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 }
 
+function buildYearPeriods(year: number): PayrollPeriod[] {
+  return Array.from({ length: 12 }, (_, index) => {
+    const period = `${year}-${String(index + 1).padStart(2, "0")}`;
+    const label = new Intl.DateTimeFormat("es-CL", { month: "long", year: "numeric" }).format(new Date(year, index, 1));
+    return {
+      id: `period-${period}`,
+      period,
+      label: label.charAt(0).toUpperCase() + label.slice(1),
+      status: "open",
+      openedAt: new Date(year, index, 1).toISOString(),
+      indicatorSourceUrl: indicatorSources[0].url
+    };
+  });
+}
+
 function PeriodsForm({
   periods,
   setPeriods,
@@ -236,6 +259,16 @@ function PeriodsForm({
   onSelect: (period: string) => void;
 }) {
   const [newPeriod, setNewPeriod] = useState(currentPeriodValue());
+  const [year, setYear] = useState(new Date().getFullYear());
+  const displayedPeriods = buildYearPeriods(year).map((yearPeriod) => (
+    periods.find((period) => period.period === yearPeriod.period) ?? yearPeriod
+  ));
+
+  const persistPeriodIfNeeded = (selected: PayrollPeriod) => {
+    if (!periods.some((period) => period.id === selected.id)) {
+      setPeriods([selected, ...periods]);
+    }
+  };
 
   const createPeriod = () => {
     if (!newPeriod || periods.some((period) => period.period === newPeriod)) return;
@@ -244,19 +277,26 @@ function PeriodsForm({
       period: newPeriod,
       label: newPeriod,
       status: "open",
-      openedAt: new Date().toISOString()
+      openedAt: new Date().toISOString(),
+      indicatorSourceUrl: indicatorSources[0].url
     };
     setPeriods([created, ...periods]);
     onSelect(created.period);
   };
 
   const updatePeriod = (target: PayrollPeriod, patch: Partial<PayrollPeriod>) => {
-    setPeriods(periods.map((period) => period.id === target.id ? { ...period, ...patch } : period));
+    const existingPeriods = periods.some((period) => period.id === target.id) ? periods : [target, ...periods];
+    setPeriods(existingPeriods.map((period) => period.id === target.id ? { ...period, ...patch } : period));
   };
 
   return (
     <Card title="Periodos de trabajo">
-      <div className="grid gap-4 md:grid-cols-[1fr_auto]">
+      <div className="grid gap-4 md:grid-cols-[1fr_auto_auto]">
+        <NumberField label="Año de indicadores" value={year} onChange={(event) => setYear(Number(event.target.value))} />
+        <div className="flex items-end">
+          <Button variant="secondary" onClick={() => setPeriods(buildYearPeriods(year))}>Crear año completo</Button>
+        </div>
+        <div className="hidden md:block" />
         <Field label="Nuevo periodo" type="month" value={newPeriod} onChange={(event) => setNewPeriod(event.target.value)} />
         <div className="flex items-end">
           <Button onClick={createPeriod}>Crear periodo</Button>
@@ -269,13 +309,13 @@ function PeriodsForm({
             <tr>
               <th className="py-2">Periodo</th>
               <th>Estado</th>
-              <th>Abierto</th>
-              <th>Cerrado</th>
+              <th>Indicadores previsionales</th>
+              <th>Revision</th>
               <th className="text-right">Acciones</th>
             </tr>
           </thead>
           <tbody>
-            {periods.map((period) => (
+            {displayedPeriods.map((period) => (
               <tr className="border-b border-slate-100" key={period.id}>
                 <td className="py-3 font-semibold">{period.label}</td>
                 <td>
@@ -283,10 +323,18 @@ function PeriodsForm({
                     {period.status === "open" ? "Abierto" : "Cerrado"}
                   </span>
                 </td>
-                <td>{new Date(period.openedAt).toLocaleString("es-CL")}</td>
-                <td>{period.closedAt ? new Date(period.closedAt).toLocaleString("es-CL") : "-"}</td>
+                <td>
+                  <a className="font-semibold text-brand-700 underline" href={period.indicatorSourceUrl ?? indicatorSources[0].url} target="_blank">
+                    Abrir indicadores Previred/SII
+                  </a>
+                </td>
+                <td>{period.indicatorsReviewedAt ? new Date(period.indicatorsReviewedAt).toLocaleString("es-CL") : "Pendiente"}</td>
                 <td className="space-x-2 text-right">
-                  <Button variant="secondary" onClick={() => onSelect(period.period)}>Trabajar</Button>
+                  <Button variant="secondary" onClick={() => {
+                    persistPeriodIfNeeded(period);
+                    onSelect(period.period);
+                  }}>Trabajar</Button>
+                  <Button variant="secondary" onClick={() => updatePeriod(period, { indicatorsReviewedAt: new Date().toISOString() })}>Marcar revisado</Button>
                   {period.status === "open" ? (
                     <Button variant="danger" onClick={() => updatePeriod(period, { status: "closed", closedAt: new Date().toISOString() })}>Cerrar</Button>
                   ) : (
@@ -297,11 +345,10 @@ function PeriodsForm({
             ))}
           </tbody>
         </table>
-        {periods.length === 0 ? <p className="py-5 text-sm text-slate-500">Crea un periodo para comenzar a calcular remuneraciones.</p> : null}
       </div>
 
       <p className="mt-4 rounded-md bg-slate-50 p-3 text-sm text-slate-600">
-        Periodo activo: <strong>{activePeriod?.label ?? "sin seleccionar"}</strong>. Al cerrar un periodo se bloquea la edicion de parametros y liquidacion, pero puedes seguir exportando respaldos.
+        Periodo activo: <strong>{activePeriod?.label ?? "sin seleccionar"}</strong>. Usa el enlace mensual para revisar indicadores Previred/SII y copiar UF, UTM, topes y tasas al formulario de parametros.
       </p>
     </Card>
   );
@@ -327,7 +374,6 @@ function ParametersForm({
   setParameters: (value: MonthlyParameters) => void;
   disabled: boolean;
 }) {
-  const [loading, setLoading] = useState(false);
   const [importNotes, setImportNotes] = useState<string[]>([]);
   const set = (patch: Partial<MonthlyParameters>) => setParameters({ ...parameters, ...patch });
   const updateAfp = (index: number, patch: Partial<{ name: string; workerRate: number }>) => {
@@ -338,33 +384,20 @@ function ParametersForm({
     const taxBrackets = parameters.taxBrackets.map((row, current) => current === index ? { ...row, ...patch } : row);
     set({ taxBrackets });
   };
-  const updateFromIndicators = async () => {
-    setLoading(true);
-    try {
-      const source = indicatorSources[0];
-      const response = await fetch(source.url, { cache: "no-store" });
-      if (!response.ok) {
-        throw new Error(`La fuente respondio con estado ${response.status}.`);
-      }
-      const html = await response.text();
-      const data = parseIndicatorHtml(html, source.url) as IndicatorImportResult;
-      setImportNotes(data.notes);
-      const importedParameters = withoutUndefined(data.parameters as Record<string, unknown>) as Partial<MonthlyParameters>;
-      setParameters({
-        ...parameters,
-        ...importedParameters,
-        period: parameters.period,
-        effectiveFrom: parameters.effectiveFrom || new Date().toISOString().slice(0, 10)
-      });
-    } catch (error) {
-      setImportNotes([
-        "No se pudo actualizar automaticamente desde el sitio publico.",
-        "Puedes abrir la fuente y copiar los valores en forma manual.",
-        error instanceof Error ? error.message : "Error desconocido."
-      ]);
-    } finally {
-      setLoading(false);
-    }
+  const openIndicators = () => {
+    const source = indicatorSources[0];
+    window.open(source.url, "_blank", "noopener,noreferrer");
+    setParameters({
+      ...parameters,
+      sourceName: source.name,
+      sourceUrl: source.url,
+      sourceCheckedAt: new Date().toISOString()
+    });
+    setImportNotes([
+      "Se abrio la fuente de indicadores previsionales y tributarios.",
+      "Por seguridad del navegador, GitHub Pages no siempre puede leer sitios externos directamente.",
+      "Copia desde la fuente los valores del periodo: UF, UTM, IMM, topes, AFP, AFC, SIS e impuesto unico."
+    ]);
   };
 
   return (
@@ -375,8 +408,8 @@ function ParametersForm({
         </div>
       ) : null}
       <div className="mb-5 flex flex-wrap items-center gap-2">
-        <Button variant="secondary" disabled={disabled || loading} onClick={updateFromIndicators}>
-          <RefreshCw className="mr-2 h-4 w-4" /> {loading ? "Actualizando..." : "Actualizar indicadores"}
+        <Button variant="secondary" disabled={disabled} onClick={openIndicators}>
+          <RefreshCw className="mr-2 h-4 w-4" /> Abrir indicadores Previred/SII
         </Button>
         {parameters.sourceUrl ? (
           <a className="text-sm font-semibold text-brand-700 underline" href={parameters.sourceUrl} target="_blank">
@@ -450,10 +483,59 @@ function ParametersForm({
   );
 }
 
-function CompanyForm({ company, setCompany }: { company: Company; setCompany: (value: Company) => void }) {
-  const set = (patch: Partial<Company>) => setCompany({ ...company, ...patch });
+function CompanyForm({
+  companies,
+  selectedCompanyId,
+  setCompanies,
+  setSelectedCompanyId
+}: {
+  companies: Company[];
+  selectedCompanyId: string;
+  setCompanies: (value: Company[]) => void;
+  setSelectedCompanyId: (id: string) => void;
+}) {
+  const company = companies.find((item) => item.id === selectedCompanyId) ?? companies[0] ?? emptyCompany;
+  const set = (patch: Partial<Company>) => {
+    const updatedCompany = { ...company, ...patch };
+    const exists = companies.some((item) => item.id === updatedCompany.id);
+    setCompanies(exists
+      ? companies.map((item) => item.id === updatedCompany.id ? updatedCompany : item)
+      : [updatedCompany, ...companies]
+    );
+  };
+  const createCompany = () => {
+    const created: Company = {
+      ...emptyCompany,
+      id: uid("company"),
+      legalName: "Nueva empresa"
+    };
+    setCompanies([created, ...companies]);
+    setSelectedCompanyId(created.id);
+  };
+  const deleteCompany = () => {
+    if (companies.length <= 1) return;
+    const remaining = companies.filter((item) => item.id !== company.id);
+    setCompanies(remaining);
+    setSelectedCompanyId(remaining[0]?.id ?? emptyCompany.id);
+  };
+
   return (
     <Card title="Mantenedor de empresa">
+      <div className="mb-5 grid gap-4 md:grid-cols-[1fr_auto_auto]">
+        <SelectField label="Empresa activa" value={company.id} onChange={(event) => setSelectedCompanyId(event.target.value)}>
+          {companies.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.legalName || item.rut || "Empresa sin nombre"}
+            </option>
+          ))}
+        </SelectField>
+        <div className="flex items-end">
+          <Button variant="secondary" onClick={createCompany}>Crear empresa</Button>
+        </div>
+        <div className="flex items-end">
+          <Button variant="danger" disabled={companies.length <= 1} onClick={deleteCompany}>Eliminar</Button>
+        </div>
+      </div>
       <div className="grid gap-4 md:grid-cols-2">
         <Field label="Razon social" value={company.legalName} onChange={(e) => set({ legalName: e.target.value })} />
         <Field label="RUT" value={company.rut} onChange={(e) => set({ rut: e.target.value })} />

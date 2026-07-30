@@ -55,6 +55,8 @@ export type PayrollPeriod = {
   status: "open" | "closed";
   openedAt: string;
   closedAt?: string;
+  indicatorSourceUrl?: string;
+  indicatorsReviewedAt?: string;
 };
 
 export type MonthlyParameters = {
