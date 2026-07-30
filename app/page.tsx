@@ -232,6 +232,18 @@ function currentPeriodValue() {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 }
 
+type SiiTaxPeriod = {
+  period: string;
+  sourceUrl: string;
+  inferredUtm?: number;
+  brackets: Array<{
+    fromClp: number;
+    toClp?: number;
+    factor: number;
+    rebateClp: number;
+  }>;
+};
+
 function buildYearPeriods(year: number): PayrollPeriod[] {
   return Array.from({ length: 12 }, (_, index) => {
     const period = `${year}-${String(index + 1).padStart(2, "0")}`;
@@ -399,6 +411,50 @@ function ParametersForm({
       "Copia desde la fuente los valores del periodo: UF, UTM, IMM, topes, AFP, AFC, SIS e impuesto unico."
     ]);
   };
+  const loadSiiTaxTable = async () => {
+    const period = parameters.period || currentPeriodValue();
+    const year = period.slice(0, 4);
+    try {
+      const response = await fetch(`./data/sii-tax-${year}.json`, { cache: "no-store" });
+      if (!response.ok) {
+        throw new Error(`No encontre archivo SII para ${year}.`);
+      }
+      const file = await response.json() as { sourceUrl: string; periods: Record<string, SiiTaxPeriod> };
+      const taxPeriod = file.periods[period];
+      if (!taxPeriod) {
+        throw new Error(`No encontre tabla SII para el periodo ${period}.`);
+      }
+      const utm = parameters.utm > 0 ? parameters.utm : taxPeriod.inferredUtm;
+      if (!utm) {
+        throw new Error("Falta UTM para convertir la tabla del SII a tramos UTM.");
+      }
+      setParameters({
+        ...parameters,
+        period,
+        utm,
+        taxBrackets: taxPeriod.brackets.map((bracket) => ({
+          fromUtm: Number((bracket.fromClp / utm).toFixed(4)),
+          toUtm: bracket.toClp === undefined ? undefined : Number((bracket.toClp / utm).toFixed(4)),
+          factor: bracket.factor,
+          rebateUtm: Number((bracket.rebateClp / utm).toFixed(4))
+        })),
+        sourceName: "SII - Impuesto Unico de Segunda Categoria",
+        sourceUrl: taxPeriod.sourceUrl,
+        sourceCheckedAt: new Date().toISOString()
+      });
+      setImportNotes([
+        `Tabla de Impuesto Unico cargada para ${period}.`,
+        "Los valores oficiales del SII vienen en pesos; la aplicacion los convirtio a UTM para el motor de calculo.",
+        `Fuente: ${taxPeriod.sourceUrl}`
+      ]);
+    } catch (error) {
+      setImportNotes([
+        "No se pudo cargar automaticamente la tabla del SII para este periodo.",
+        "Puedes abrir la fuente oficial y copiar los tramos manualmente.",
+        error instanceof Error ? error.message : "Error desconocido."
+      ]);
+    }
+  };
 
   return (
     <Card title="Configuracion de parametros mensuales">
@@ -410,6 +466,9 @@ function ParametersForm({
       <div className="mb-5 flex flex-wrap items-center gap-2">
         <Button variant="secondary" disabled={disabled} onClick={openIndicators}>
           <RefreshCw className="mr-2 h-4 w-4" /> Abrir indicadores Previred/SII
+        </Button>
+        <Button variant="secondary" disabled={disabled} onClick={loadSiiTaxTable}>
+          Cargar tabla impuesto SII
         </Button>
         {parameters.sourceUrl ? (
           <a className="text-sm font-semibold text-brand-700 underline" href={parameters.sourceUrl} target="_blank">

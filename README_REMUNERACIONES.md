@@ -69,6 +69,16 @@ La aplicacion permite crear periodos mensuales, trabajar sobre uno activo y cerr
 
 En la pantalla de parametros existe el boton `Actualizar indicadores`. La aplicacion intenta leer una fuente publica de indicadores Previred/SII y completar UF, UTM, IMM, topes, SIS y tasas AFP cuando esos datos son detectables. Si algun dato no aparece, queda igual para ingreso o revision manual.
 
+## Tabla de Impuesto Unico SII
+
+En `Parametros` puedes usar `Cargar tabla impuesto SII`. La app lee el archivo `data/sii-tax-AAAA.json`, cargado desde el SII, y convierte los tramos oficiales desde pesos a UTM para el motor de calculo.
+
+GitHub ejecuta mensualmente el workflow `Update SII tax table` para actualizar ese archivo. Tambien se puede actualizar manualmente con:
+
+```bash
+npm run update:sii-tax -- 2026
+```
+
 ## Link publico
 
 Cuando GitHub Pages termina el despliegue, la aplicacion queda disponible en:

@@ -1,0 +1,30 @@
+name: Update SII tax table
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "20 12 2 * *"
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Update current year
+        run: node scripts/update-sii-tax.mjs $(date +%Y)
+
+      - name: Commit changes
+        uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: "Update SII second category tax table"
+          file_pattern: "data/sii-tax-*.json public/data/sii-tax-*.json"
