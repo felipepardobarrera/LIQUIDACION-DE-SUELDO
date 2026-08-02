@@ -1,12 +1,12 @@
 {
   "year": 2026,
   "sourceUrl": "https://www.sii.cl/valores_y_fechas/impuesto_2da_categoria/impuesto2026.htm",
-  "updatedAt": "2026-07-30T04:19:01.428Z",
+  "updatedAt": "2026-08-02T15:48:07.004Z",
   "periods": {
     "2026-01": {
       "period": "2026-01",
       "sourceUrl": "https://www.sii.cl/valores_y_fechas/impuesto_2da_categoria/impuesto2026.htm",
-      "updatedAt": "2026-07-30T04:19:01.418Z",
+      "updatedAt": "2026-08-02T15:48:07.000Z",
       "inferredUtm": 69751,
       "brackets": [
         {
@@ -56,7 +56,7 @@
     "2026-02": {
       "period": "2026-02",
       "sourceUrl": "https://www.sii.cl/valores_y_fechas/impuesto_2da_categoria/impuesto2026.htm",
-      "updatedAt": "2026-07-30T04:19:01.426Z",
+      "updatedAt": "2026-08-02T15:48:07.000Z",
       "inferredUtm": 69611,
       "brackets": [
         {
@@ -106,7 +106,7 @@
     "2026-03": {
       "period": "2026-03",
       "sourceUrl": "https://www.sii.cl/valores_y_fechas/impuesto_2da_categoria/impuesto2026.htm",
-      "updatedAt": "2026-07-30T04:19:01.426Z",
+      "updatedAt": "2026-08-02T15:48:07.001Z",
       "inferredUtm": 69889,
       "brackets": [
         {
@@ -156,7 +156,7 @@
     "2026-04": {
       "period": "2026-04",
       "sourceUrl": "https://www.sii.cl/valores_y_fechas/impuesto_2da_categoria/impuesto2026.htm",
-      "updatedAt": "2026-07-30T04:19:01.426Z",
+      "updatedAt": "2026-08-02T15:48:07.002Z",
       "inferredUtm": 69889,
       "brackets": [
         {
@@ -206,7 +206,7 @@
     "2026-05": {
       "period": "2026-05",
       "sourceUrl": "https://www.sii.cl/valores_y_fechas/impuesto_2da_categoria/impuesto2026.htm",
-      "updatedAt": "2026-07-30T04:19:01.427Z",
+      "updatedAt": "2026-08-02T15:48:07.002Z",
       "inferredUtm": 70588,
       "brackets": [
         {
@@ -256,7 +256,7 @@
     "2026-06": {
       "period": "2026-06",
       "sourceUrl": "https://www.sii.cl/valores_y_fechas/impuesto_2da_categoria/impuesto2026.htm",
-      "updatedAt": "2026-07-30T04:19:01.427Z",
+      "updatedAt": "2026-08-02T15:48:07.003Z",
       "inferredUtm": 71506,
       "brackets": [
         {
@@ -306,7 +306,7 @@
     "2026-07": {
       "period": "2026-07",
       "sourceUrl": "https://www.sii.cl/valores_y_fechas/impuesto_2da_categoria/impuesto2026.htm",
-      "updatedAt": "2026-07-30T04:19:01.427Z",
+      "updatedAt": "2026-08-02T15:48:07.003Z",
       "inferredUtm": 71649,
       "brackets": [
         {
@@ -356,7 +356,7 @@
     "2026-08": {
       "period": "2026-08",
       "sourceUrl": "https://www.sii.cl/valores_y_fechas/impuesto_2da_categoria/impuesto2026.htm",
-      "updatedAt": "2026-07-30T04:19:01.428Z",
+      "updatedAt": "2026-08-02T15:48:07.003Z",
       "inferredUtm": 71649,
       "brackets": [
         {
