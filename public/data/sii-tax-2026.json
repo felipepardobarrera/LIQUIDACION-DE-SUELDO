@@ -1,12 +1,12 @@
 {
   "year": 2026,
   "sourceUrl": "https://www.sii.cl/valores_y_fechas/impuesto_2da_categoria/impuesto2026.htm",
-  "updatedAt": "2026-09-02T12:37:41.737Z",
+  "updatedAt": "2026-10-02T17:54:30.160Z",
   "periods": {
     "2026-01": {
       "period": "2026-01",
       "sourceUrl": "https://www.sii.cl/valores_y_fechas/impuesto_2da_categoria/impuesto2026.htm",
-      "updatedAt": "2026-09-02T12:37:41.732Z",
+      "updatedAt": "2026-10-02T17:54:30.155Z",
       "inferredUtm": 69751,
       "brackets": [
         {
@@ -56,7 +56,7 @@
     "2026-02": {
       "period": "2026-02",
       "sourceUrl": "https://www.sii.cl/valores_y_fechas/impuesto_2da_categoria/impuesto2026.htm",
-      "updatedAt": "2026-09-02T12:37:41.733Z",
+      "updatedAt": "2026-10-02T17:54:30.155Z",
       "inferredUtm": 69611,
       "brackets": [
         {
@@ -106,7 +106,7 @@
     "2026-03": {
       "period": "2026-03",
       "sourceUrl": "https://www.sii.cl/valores_y_fechas/impuesto_2da_categoria/impuesto2026.htm",
-      "updatedAt": "2026-09-02T12:37:41.734Z",
+      "updatedAt": "2026-10-02T17:54:30.157Z",
       "inferredUtm": 69889,
       "brackets": [
         {
@@ -156,7 +156,7 @@
     "2026-04": {
       "period": "2026-04",
       "sourceUrl": "https://www.sii.cl/valores_y_fechas/impuesto_2da_categoria/impuesto2026.htm",
-      "updatedAt": "2026-09-02T12:37:41.734Z",
+      "updatedAt": "2026-10-02T17:54:30.157Z",
       "inferredUtm": 69889,
       "brackets": [
         {
@@ -206,7 +206,7 @@
     "2026-05": {
       "period": "2026-05",
       "sourceUrl": "https://www.sii.cl/valores_y_fechas/impuesto_2da_categoria/impuesto2026.htm",
-      "updatedAt": "2026-09-02T12:37:41.735Z",
+      "updatedAt": "2026-10-02T17:54:30.157Z",
       "inferredUtm": 70588,
       "brackets": [
         {
@@ -256,7 +256,7 @@
     "2026-06": {
       "period": "2026-06",
       "sourceUrl": "https://www.sii.cl/valores_y_fechas/impuesto_2da_categoria/impuesto2026.htm",
-      "updatedAt": "2026-09-02T12:37:41.735Z",
+      "updatedAt": "2026-10-02T17:54:30.158Z",
       "inferredUtm": 71506,
       "brackets": [
         {
@@ -306,7 +306,7 @@
     "2026-07": {
       "period": "2026-07",
       "sourceUrl": "https://www.sii.cl/valores_y_fechas/impuesto_2da_categoria/impuesto2026.htm",
-      "updatedAt": "2026-09-02T12:37:41.736Z",
+      "updatedAt": "2026-10-02T17:54:30.158Z",
       "inferredUtm": 71649,
       "brackets": [
         {
@@ -356,7 +356,7 @@
     "2026-08": {
       "period": "2026-08",
       "sourceUrl": "https://www.sii.cl/valores_y_fechas/impuesto_2da_categoria/impuesto2026.htm",
-      "updatedAt": "2026-09-02T12:37:41.736Z",
+      "updatedAt": "2026-10-02T17:54:30.159Z",
       "inferredUtm": 71649,
       "brackets": [
         {
@@ -406,7 +406,7 @@
     "2026-09": {
       "period": "2026-09",
       "sourceUrl": "https://www.sii.cl/valores_y_fechas/impuesto_2da_categoria/impuesto2026.htm",
-      "updatedAt": "2026-09-02T12:37:41.737Z",
+      "updatedAt": "2026-10-02T17:54:30.160Z",
       "inferredUtm": 71721,
       "brackets": [
         {
@@ -450,6 +450,56 @@
           "toClp": 22233510,
           "factor": 0.35,
           "rebateClp": 1672533.72
+        }
+      ]
+    },
+    "2026-10": {
+      "period": "2026-10",
+      "sourceUrl": "https://www.sii.cl/valores_y_fechas/impuesto_2da_categoria/impuesto2026.htm",
+      "updatedAt": "2026-10-02T17:54:30.160Z",
+      "inferredUtm": 72151,
+      "brackets": [
+        {
+          "fromClp": 0,
+          "toClp": 974038.5,
+          "factor": 0,
+          "rebateClp": 0
+        },
+        {
+          "fromClp": 974038.51,
+          "toClp": 2164530,
+          "factor": 0.04,
+          "rebateClp": 38961.54
+        },
+        {
+          "fromClp": 2164530.01,
+          "toClp": 3607550,
+          "factor": 0.08,
+          "rebateClp": 125542.74
+        },
+        {
+          "fromClp": 3607550.01,
+          "toClp": 5050570,
+          "factor": 0.135,
+          "rebateClp": 323957.99
+        },
+        {
+          "fromClp": 5050570.01,
+          "toClp": 6493590,
+          "factor": 0.23,
+          "rebateClp": 803762.14
+        },
+        {
+          "fromClp": 6493590.01,
+          "toClp": 8658120,
+          "factor": 0.304,
+          "rebateClp": 1284287.8
+        },
+        {
+          "fromClp": 8658120.01,
+          "toClp": 22366810,
+          "factor": 0.35,
+          "rebateClp": 1682561.32
         }
       ]
     }
